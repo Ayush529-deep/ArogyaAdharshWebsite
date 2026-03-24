@@ -51,27 +51,64 @@ const formatAddressLine = (address = {}) => {
   return line || 'Address not available';
 };
 
+const getMailTypeLabel = (mailType) => {
+  switch (mailType) {
+    case 'confirmed':
+      return 'order-confirmed-admin';
+    case 'paid':
+      return 'payment-confirmed-user';
+    case 'shipped':
+      return 'shipped-user';
+    case 'delivered':
+      return 'delivered-user';
+    default:
+      return mailType || 'unknown';
+  }
+};
+
 const sendOrderEmail = async ({ customer, order, items, address, mailType }) => {
   const mailer = getTransporter();
 
   if (!mailer) {
-    return { skipped: true, reason: 'Missing SMTP config or customer email' };
+    return { skipped: true, reason: 'Missing SMTP config' };
   }
 
+  const customerEmail = String(customer?.email || '').trim();
+  const customerName = String(customer?.name || 'Customer').trim();
+  const adminSender = String(process.env.EMAIL_USER || '').trim();
+  const adminMailbox = getAdminMailbox() || adminSender;
+  const isAdminNotification = mailType === 'confirmed';
   const isPaidMail = mailType === 'paid';
+  const isShippedMail = mailType === 'shipped';
   const isDeliveredMail = mailType === 'delivered';
-  const heading = isDeliveredMail
-    ? 'Order Delivered'
-    : (isPaidMail ? 'Payment Received' : 'Order Confirmation');
-  const subject = isDeliveredMail
-    ? `Order Delivered #${order.order_id}`
-    : (isPaidMail ? `Payment Received #${order.order_id}` : `New Order Placed #${order.order_id}`);
-  const introLine = isDeliveredMail
-    ? 'Your order has been delivered successfully.'
-    : (isPaidMail
-      ? 'We have successfully received your payment.'
-      : 'Your order has been placed successfully.');
-  const amountLabel = isPaidMail ? 'Paid Amount' : (isDeliveredMail ? 'Delivered Order Amount' : 'Order Amount');
+  const heading = isAdminNotification
+    ? 'New Order Placed'
+    : isDeliveredMail
+      ? 'Order Delivered'
+      : isShippedMail
+        ? 'Order Shipped'
+        : 'Payment Confirmed';
+  const subject = isAdminNotification
+    ? `New Order Placed #${order.order_id}`
+    : isDeliveredMail
+      ? `Order Delivered #${order.order_id}`
+      : isShippedMail
+        ? `Order Shipped #${order.order_id}`
+        : `Payment Confirmed #${order.order_id}`;
+  const introLine = isAdminNotification
+    ? `${customerName} has placed a new order.`
+    : isDeliveredMail
+      ? 'Your order has been delivered successfully.'
+      : isShippedMail
+        ? 'Your order has been shipped.'
+        : 'Your payment has been confirmed successfully.';
+  const amountLabel = isAdminNotification
+    ? 'Order Amount'
+    : isDeliveredMail
+      ? 'Delivered Order Amount'
+      : isShippedMail
+        ? 'Shipped Order Amount'
+        : 'Paid Amount';
   const addressLine = formatAddressLine(address);
 
   const itemRowsHtml = items
@@ -92,14 +129,26 @@ const sendOrderEmail = async ({ customer, order, items, address, mailType }) => 
     })
     .join('\n');
 
-  const text = `Hi ${customer.name || 'Customer'},\n\nYour order has been placed successfully.\n\nOrder ID: ${order.order_id}\nOrder Date: ${new Date(order.created_at).toLocaleString()}\nStatus: ${order.status}\n\nItems:\n${itemRowsText}\n\nSubtotal: ${formatMoney(order.currency_code, order.total_amount)}\nShipping: ${formatMoney(order.currency_code, order.shipping_cost)}\nDuties/Tax: ${formatMoney(order.currency_code, order.duties_tax)}\nTotal: ${formatMoney(order.currency_code, order.total_amount)}\n\nThank you for shopping with us.`;
-  const textMail = `Hi ${customer.name || 'Customer'},\n\n${introLine}\n\nOrder ID: ${order.order_id}\nOrder Date: ${new Date(order.created_at).toLocaleString()}\nStatus: ${order.status}\n${amountLabel}: ${formatMoney(order.currency_code, order.total_amount)}\nDelivery Address: ${addressLine}\n\nItems:\n${itemRowsText}\n\nSubtotal: ${formatMoney(order.currency_code, order.total_amount)}\nShipping: ${formatMoney(order.currency_code, order.shipping_cost)}\nDuties/Tax: ${formatMoney(order.currency_code, order.duties_tax)}\nTotal: ${formatMoney(order.currency_code, order.total_amount)}\n\nThank you for shopping with us.`;
+  const greetingLine = isAdminNotification
+    ? 'Hi Admin,'
+    : `Hi ${customerName},`;
+  const footerLine = isAdminNotification
+    ? 'Please review and process this order from the admin panel.'
+    : 'Thank you for shopping with us.';
+  const customerSummary = isAdminNotification
+    ? `Customer: ${customerName}\nCustomer Email: ${customerEmail || 'Not available'}\n`
+    : '';
+  const customerSummaryHtml = isAdminNotification
+    ? `<p><strong>Customer:</strong> ${customerName}<br /><strong>Customer Email:</strong> ${customerEmail || 'Not available'}</p>`
+    : '';
+  const textMail = `${greetingLine}\n\n${introLine}\n\n${customerSummary}Order ID: ${order.order_id}\nOrder Date: ${new Date(order.created_at).toLocaleString()}\nStatus: ${order.status}\n${amountLabel}: ${formatMoney(order.currency_code, order.total_amount)}\nDelivery Address: ${addressLine}\n\nItems:\n${itemRowsText}\n\nSubtotal: ${formatMoney(order.currency_code, order.total_amount)}\nShipping: ${formatMoney(order.currency_code, order.shipping_cost)}\nDuties/Tax: ${formatMoney(order.currency_code, order.duties_tax)}\nTotal: ${formatMoney(order.currency_code, order.total_amount)}\n\n${footerLine}`;
 
   const html = `
     <div style="font-family:Arial,sans-serif;max-width:680px;margin:0 auto;">
       <h2 style="margin-bottom:8px;">${heading}</h2>
-      <p>Hi ${customer.name || 'Customer'},</p>
+      <p>${greetingLine}</p>
       <p>${introLine}</p>
+      ${customerSummaryHtml}
       <p><strong>Order ID:</strong> #${order.order_id}<br />
          <strong>Order Date:</strong> ${new Date(order.created_at).toLocaleString()}<br />
          <strong>Status:</strong> ${order.status}<br />
@@ -126,34 +175,47 @@ const sendOrderEmail = async ({ customer, order, items, address, mailType }) => 
         <strong>Total:</strong> ${formatMoney(order.currency_code, order.total_amount)}
       </p>
 
-      <p>Thank you for shopping with us.</p>
+      <p>${footerLine}</p>
     </div>
   `;
 
-  const toEmail = isPaidMail || isDeliveredMail
-    ? String(customer?.email || '').trim()
-    : getAdminMailbox();
+  const toEmail = isAdminNotification
+    ? adminMailbox
+    : customerEmail;
 
   if (!toEmail) {
     return { skipped: true, reason: 'Missing recipient email for this mail type' };
   }
 
-  const customerEmail = String(customer?.email || '').trim();
-  const adminSender = String(process.env.EMAIL_USER || '').trim();
-  const customerName = String(customer?.name || 'Customer').trim();
-  const fromHeader = (!isPaidMail && !isDeliveredMail && customerEmail)
-    ? `${customerName} via Arogya Adharsh <${adminSender}>`
-    : `Arogya Adharsh Admin <${adminSender}>`;
+  if (!adminSender) {
+    return { skipped: true, reason: 'Missing EMAIL_USER sender configuration' };
+  }
+
+  const fromHeader = `Arogya Adharsh Admin <${adminSender}>`;
+  const replyToHeader = isAdminNotification
+    ? (customerEmail ? `${customerName} <${customerEmail}>` : undefined)
+    : getAdminMailbox();
+  const finalSubject = isAdminNotification && customerEmail
+    ? `${subject} - ${customerEmail}`
+    : subject;
 
   await mailer.sendMail({
     from: fromHeader,
     to: toEmail,
-    subject,
+    replyTo: replyToHeader,
+    subject: finalSubject,
     text: textMail,
     html,
   });
 
-  return { sent: true };
+  return {
+    sent: true,
+    mailType: getMailTypeLabel(mailType),
+    to: toEmail,
+    from: fromHeader,
+    replyTo: replyToHeader || null,
+    subject: finalSubject,
+  };
 };
 
 const sendOrderConfirmationEmail = async ({ customer, order, items, address }) =>
@@ -162,11 +224,15 @@ const sendOrderConfirmationEmail = async ({ customer, order, items, address }) =
 const sendPaymentReceivedEmail = async ({ customer, order, items, address }) =>
   sendOrderEmail({ customer, order, items, address, mailType: 'paid' });
 
+const sendOrderShippedEmail = async ({ customer, order, items, address }) =>
+  sendOrderEmail({ customer, order, items, address, mailType: 'shipped' });
+
 const sendOrderDeliveredEmail = async ({ customer, order, items, address }) =>
   sendOrderEmail({ customer, order, items, address, mailType: 'delivered' });
 
 module.exports = {
   sendOrderConfirmationEmail,
   sendPaymentReceivedEmail,
+  sendOrderShippedEmail,
   sendOrderDeliveredEmail,
 };

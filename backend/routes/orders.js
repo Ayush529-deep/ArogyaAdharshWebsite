@@ -1,7 +1,12 @@
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const db = require('../config/database');
-const { sendOrderConfirmationEmail, sendPaymentReceivedEmail, sendOrderDeliveredEmail } = require('../utils/orderEmail');
+const {
+  sendOrderConfirmationEmail,
+  sendPaymentReceivedEmail,
+  sendOrderShippedEmail,
+  sendOrderDeliveredEmail,
+} = require('../utils/orderEmail');
 
 const router = express.Router();
 
@@ -426,7 +431,7 @@ router.post('/', authenticate, async (req, res) => {
         addressId: createdOrder.address_id,
       });
 
-      await sendOrderConfirmationEmail({
+      const adminMailResult = await sendOrderConfirmationEmail({
         customer,
         order: {
           ...createdOrder,
@@ -436,9 +441,10 @@ router.post('/', authenticate, async (req, res) => {
         items: emailItems,
         address,
       });
+      console.log('Order email result:', adminMailResult);
 
       if (normalizedPaymentStatus === 'PAID' && customer?.email) {
-        await sendPaymentReceivedEmail({
+        const paidMailResult = await sendPaymentReceivedEmail({
           customer,
           order: {
             ...createdOrder,
@@ -448,6 +454,7 @@ router.post('/', authenticate, async (req, res) => {
           items: emailItems,
           address,
         });
+        console.log('Order email result:', paidMailResult);
       }
     } catch (emailError) {
       console.error('Order created, but email failed:', emailError.message || emailError);
@@ -764,6 +771,9 @@ router.patch('/:order_id/status', authenticateAdmin, async (req, res) => {
     }
 
     const updatedOrder = result.rows[0];
+    const wasShippedBefore = String(previousOrder.status || '').toUpperCase() === 'SHIPPED';
+    const isShippedNow = String(updatedOrder.status || '').toUpperCase() === 'SHIPPED';
+    const shippedJustCompleted = !wasShippedBefore && isShippedNow;
     const wasDeliveredBefore = String(previousOrder.status || '').toUpperCase() === 'DELIVERED';
     const isDeliveredNow = String(updatedOrder.status || '').toUpperCase() === 'DELIVERED';
     const deliveredJustCompleted = !wasDeliveredBefore && isDeliveredNow;
@@ -780,7 +790,7 @@ router.patch('/:order_id/status', authenticateAdmin, async (req, res) => {
         });
 
         if (customer?.email) {
-          await sendPaymentReceivedEmail({
+          const paidMailResult = await sendPaymentReceivedEmail({
             customer,
             order: {
               ...previousOrder,
@@ -793,9 +803,39 @@ router.patch('/:order_id/status', authenticateAdmin, async (req, res) => {
             items: emailItems,
             address,
           });
+          console.log('Order email result:', paidMailResult);
         }
       } catch (emailError) {
         console.error('Order status updated, but paid email failed:', emailError.message || emailError);
+      }
+    }
+
+    if (shippedJustCompleted) {
+      try {
+        const { customer, emailItems, address } = await fetchOrderEmailContext({
+          orderId: updatedOrder.order_id,
+          customerId: updatedOrder.customer_id,
+          addressId: previousOrder.address_id,
+        });
+
+        if (customer?.email) {
+          const shippedMailResult = await sendOrderShippedEmail({
+            customer,
+            order: {
+              ...previousOrder,
+              status: updatedOrder.status,
+              payment_status: updatedOrder.payment_status,
+              paid_at: updatedOrder.paid_at,
+              shipped_at: updatedOrder.shipped_at,
+              delivered_at: updatedOrder.delivered_at,
+            },
+            items: emailItems,
+            address,
+          });
+          console.log('Order email result:', shippedMailResult);
+        }
+      } catch (emailError) {
+        console.error('Order status updated, but shipped email failed:', emailError.message || emailError);
       }
     }
 
@@ -808,7 +848,7 @@ router.patch('/:order_id/status', authenticateAdmin, async (req, res) => {
         });
 
         if (customer?.email) {
-          await sendOrderDeliveredEmail({
+          const deliveredMailResult = await sendOrderDeliveredEmail({
             customer,
             order: {
               ...previousOrder,
@@ -821,6 +861,7 @@ router.patch('/:order_id/status', authenticateAdmin, async (req, res) => {
             items: emailItems,
             address,
           });
+          console.log('Order email result:', deliveredMailResult);
         }
       } catch (emailError) {
         console.error('Order status updated, but delivered email failed:', emailError.message || emailError);
