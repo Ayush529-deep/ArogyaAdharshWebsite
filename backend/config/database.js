@@ -7,6 +7,7 @@ const pool = new Pool({
   database: process.env.DB_NAME || 'adha',
   user: process.env.DB_USER || 'adharsh',
   password: process.env.DB_PASSWORD || 'Adharsh@123',
+  max: 20,
 });
 
 pool.on('error', (err) => {

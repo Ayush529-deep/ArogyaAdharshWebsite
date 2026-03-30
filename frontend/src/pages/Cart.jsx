@@ -17,6 +17,8 @@ export default function Cart() {
   const gst = subtotal * gstRate;
   const total = subtotal + shipping + gst;
   const cartCurrencyCode = cartItems[0]?.currency_code || selectedCountry?.currency_code || 'INR';
+  const isUpiSelected = paymentMethod === 'upi';
+  const isUpiAvailable = cartCurrencyCode === 'INR';
 
   const formatMoney = (amount, currencyCode = cartCurrencyCode) => {
     const numericAmount = Number(amount || 0);
@@ -76,13 +78,26 @@ export default function Cart() {
     }
 
     const currencyCode = cartItems[0]?.currency_code || 'INR';
+    const normalizedPaymentMethod = paymentMethod === 'upi'
+      ? 'Razorpay UPI'
+      : paymentMethod === 'cod'
+        ? 'Cash On Delivery'
+        : paymentMethod === 'paypal'
+          ? 'PayPal'
+          : paymentMethod.toUpperCase();
+
+    if (isUpiSelected && !isUpiAvailable) {
+      alert('UPI via Razorpay is available only for INR orders.');
+      return;
+    }
 
     const payload = {
       country_id: countryId,
       currency_code: currencyCode,
       total_amount: Number(total.toFixed(2)),
-      shipping_carrier: paymentMethod === 'cod' ? 'Cash On Delivery' : paymentMethod.toUpperCase(),
-      payment_status: paymentMethod === 'cod' ? 'UNPAID' : 'PAID',
+      shipping_carrier: normalizedPaymentMethod,
+      payment_status: paymentMethod === 'cod' ? 'UNPAID' : paymentMethod === 'upi' ? 'UNPAID' : 'PAID',
+      payment_gateway: paymentMethod === 'upi' ? 'RAZORPAY' : null,
       shipping_cost: Number(shipping.toFixed(2)),
       duties_tax: Number(gst.toFixed(2)),
       items: cartItems.map((item) => ({
@@ -99,6 +114,7 @@ export default function Cart() {
         'pendingOrderMeta',
         JSON.stringify({
           paymentMethod,
+          paymentLabel: normalizedPaymentMethod,
           total: Number(total.toFixed(2)),
           totalFormatted: formatMoney(total),
         })
@@ -283,7 +299,7 @@ export default function Cart() {
                     <span className="font-poppins text-gray-900 font-medium">Cash On Delivery</span>
                   </label>
 
-                  {/* Paypal */}
+                  {/* PayPal */}
                   <label className="flex items-center gap-3 cursor-pointer">
                     <input
                       type="radio"
@@ -293,22 +309,33 @@ export default function Cart() {
                       onChange={(e) => setPaymentMethod(e.target.value)}
                       className="w-5 h-5 text-[#00B207] focus:ring-[#00B207] accent-[#007048]"
                     />
-                    <span className="font-poppins text-gray-900 font-medium">Paypal</span>
+                    <span className="font-poppins text-gray-900 font-medium">PayPal</span>
                   </label>
 
                   {/* UPI */}
-                  <label className="flex items-center gap-3 cursor-pointer">
+                  <label className={`flex items-center gap-3 ${isUpiAvailable ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}`}>
                     <input
                       type="radio"
                       name="payment"
                       value="upi"
                       checked={paymentMethod === 'upi'}
                       onChange={(e) => setPaymentMethod(e.target.value)}
+                      disabled={!isUpiAvailable}
                       className="w-5 h-5 text-[#00B207] focus:ring-[#00B207] accent-[#007048]"
                     />
-                    <span className="font-poppins text-gray-900 font-medium">UPI</span>
+                    <span className="font-poppins text-gray-900 font-medium">UPI via Razorpay</span>
                   </label>
                 </div>
+                {!isUpiAvailable && (
+                  <p className="mt-3 text-sm text-gray-600 font-poppins">
+                    UPI checkout is available only for INR orders.
+                  </p>
+                )}
+                {isUpiSelected && isUpiAvailable && (
+                  <p className="mt-3 text-sm text-gray-600 font-poppins">
+                    You will confirm your delivery address first, then complete the payment securely in Razorpay.
+                  </p>
+                )}
               </div>
 
               {/* Place Order Button */}
@@ -317,7 +344,7 @@ export default function Cart() {
                 disabled={placingOrder}
                 className="w-full bg-[#007048] text-white font-bold font-poppins text-base py-3 rounded-full hover:bg-[#005a3a] transition"
               >
-                {placingOrder ? 'Placing Order...' : 'Place Order'}
+                {placingOrder ? 'Processing...' : isUpiSelected ? 'Continue to Razorpay Checkout' : 'Place Order'}
               </button>
             </div>
           </div>

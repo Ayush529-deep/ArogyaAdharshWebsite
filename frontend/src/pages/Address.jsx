@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { API_BASE_URL } from '../config';
+
 const emptyAddress = {
   firstName: '',
   lastName: '',
@@ -14,6 +15,75 @@ const emptyAddress = {
   zip: '',
   email: '',
   phone: '',
+};
+
+const RAZORPAY_CHECKOUT_SRC = 'https://checkout.razorpay.com/v1/checkout.js';
+
+const parseStoredJson = (storage, key, fallback = null) => {
+  try {
+    return JSON.parse(storage.getItem(key) || 'null') ?? fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+const parseApiResponse = async (response, htmlFallbackMessage) => {
+  const rawResponse = await response.text();
+
+  if (!rawResponse) {
+    return {};
+  }
+
+  try {
+    return JSON.parse(rawResponse);
+  } catch {
+    return {
+      error: rawResponse.startsWith('<!DOCTYPE')
+        ? htmlFallbackMessage
+        : 'Unexpected server response.',
+    };
+  }
+};
+
+const loadRazorpayScript = () =>
+  new Promise((resolve, reject) => {
+    if (window.Razorpay) {
+      resolve(window.Razorpay);
+      return;
+    }
+
+    const existingScript = document.querySelector(`script[src="${RAZORPAY_CHECKOUT_SRC}"]`);
+    const handleLoad = () => resolve(window.Razorpay);
+    const handleError = () => reject(new Error('Failed to load Razorpay checkout. Please try again.'));
+
+    if (existingScript) {
+      if (existingScript.dataset.loaded === 'true') {
+        resolve(window.Razorpay);
+        return;
+      }
+
+      existingScript.addEventListener('load', handleLoad, { once: true });
+      existingScript.addEventListener('error', handleError, { once: true });
+      return;
+    }
+
+    const script = document.createElement('script');
+    script.src = RAZORPAY_CHECKOUT_SRC;
+    script.async = true;
+    script.onload = () => {
+      script.dataset.loaded = 'true';
+      resolve(window.Razorpay);
+    };
+    script.onerror = handleError;
+    document.body.appendChild(script);
+  });
+
+const buildPaymentLabel = (paymentMethod, paymentLabel) => {
+  if (paymentLabel) return paymentLabel;
+  if (paymentMethod === 'cod') return 'Cash On Delivery';
+  if (paymentMethod === 'paypal') return 'PayPal';
+  if (paymentMethod === 'upi') return 'Razorpay UPI';
+  return 'Unknown';
 };
 
 export default function Address() {
@@ -45,7 +115,18 @@ export default function Address() {
     }
   }, []);
 
+  const storedCustomer = useMemo(() => parseStoredJson(localStorage, 'customer', null), []);
   const isCheckoutFlow = Boolean(pendingOrderPayload);
+  const isRazorpayUpiCheckout = pendingOrderMeta.paymentMethod === 'upi';
+  const paymentLabel = buildPaymentLabel(
+    pendingOrderMeta.paymentMethod,
+    pendingOrderMeta.paymentLabel
+  );
+
+  const selectedAddress = useMemo(
+    () => addresses.find((address) => Number(address.id) === Number(selectedAddressId)) || null,
+    [addresses, selectedAddressId]
+  );
 
   const fetchAddresses = async () => {
     const token = localStorage.getItem('token');
@@ -82,7 +163,10 @@ export default function Address() {
       }));
 
       setAddresses(transformed);
-      const primary = transformed.find((a) => String(a.type || '').toLowerCase() === 'default') || transformed[0] || null;
+      const primary =
+        transformed.find((address) => String(address.type || '').toLowerCase() === 'default') ||
+        transformed[0] ||
+        null;
       setSelectedAddressId(primary?.id || null);
     } catch (error) {
       console.error('Fetch addresses error:', error);
@@ -107,6 +191,11 @@ export default function Address() {
     fetchAddresses();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (!showAddressForm) return;
+    formTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [showAddressForm]);
 
   const resetAddressForm = () => {
     setShowAddressForm(false);
@@ -137,11 +226,6 @@ export default function Address() {
       phone: addr.phone || '',
     });
   };
-
-  useEffect(() => {
-    if (!showAddressForm) return;
-    formTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, [showAddressForm]);
 
   const handleAddressSave = async () => {
     const token = localStorage.getItem('token');
@@ -181,7 +265,9 @@ export default function Address() {
 
     try {
       setSubmitting(true);
-      const endpoint = editAddressId ? `${API_BASE_URL}/api/customer-addresses/${editAddressId}` : `${API_BASE_URL}/api/customer-addresses`;
+      const endpoint = editAddressId
+        ? `${API_BASE_URL}/api/customer-addresses/${editAddressId}`
+        : `${API_BASE_URL}/api/customer-addresses`;
       const method = editAddressId ? 'PUT' : 'POST';
 
       const response = await fetch(endpoint, {
@@ -236,6 +322,218 @@ export default function Address() {
     }
   };
 
+  const createAppOrder = async (token, overrides = {}) => {
+    const response = await fetch(`${API_BASE_URL}/api/orders`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        ...pendingOrderPayload,
+        address_id: selectedAddressId,
+        ...overrides,
+      }),
+    });
+
+    const data = await parseApiResponse(
+      response,
+      'Orders API not found. Restart backend server and ensure it runs on the API URL.'
+    );
+
+    if (!response.ok) {
+      throw new Error(data.error || `Failed to place order (${response.status})`);
+    }
+
+    return data;
+  };
+
+  const verifyRazorpayPayment = async (token, paymentResult) => {
+    const response = await fetch(`${API_BASE_URL}/api/payments/razorpay/verify`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(paymentResult),
+    });
+
+    const data = await parseApiResponse(
+      response,
+      'Payments API not found. Restart backend server and ensure it runs on the API URL.'
+    );
+
+    if (!response.ok) {
+      throw new Error(data.error || 'Failed to verify Razorpay payment.');
+    }
+
+    return data;
+  };
+
+  const startRazorpayUpiCheckout = async (token) => {
+    if (!pendingOrderPayload?.total_amount) {
+      throw new Error('Pending order total is missing. Please restart checkout.');
+    }
+
+    await loadRazorpayScript();
+
+    if (!window.Razorpay) {
+      throw new Error('Razorpay checkout is unavailable. Please refresh and try again.');
+    }
+
+    const createRazorpayOrderResponse = await fetch(`${API_BASE_URL}/api/payments/razorpay/order`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        amount: pendingOrderPayload.total_amount,
+        currency: pendingOrderPayload.currency_code || 'INR',
+        receipt: `order_${Date.now()}`,
+        notes: {
+          address_id: selectedAddressId,
+          customer_email: selectedAddress?.email || storedCustomer?.email || '',
+          customer_name:
+            `${selectedAddress?.firstName || ''} ${selectedAddress?.lastName || ''}`.trim() ||
+            storedCustomer?.name ||
+            '',
+        },
+      }),
+    });
+
+    const razorpayOrder = await parseApiResponse(
+      createRazorpayOrderResponse,
+      'Payments API not found. Restart backend server and ensure it runs on the API URL.'
+    );
+
+    if (!createRazorpayOrderResponse.ok) {
+      throw new Error(razorpayOrder.error || 'Failed to start Razorpay checkout.');
+    }
+
+    return new Promise((resolve, reject) => {
+      let finished = false;
+      let handlerInvoked = false;
+
+      const resolveOnce = (value) => {
+        if (finished) return;
+        finished = true;
+        resolve(value);
+      };
+
+      const rejectOnce = (error) => {
+        if (finished) return;
+        finished = true;
+        reject(error instanceof Error ? error : new Error(String(error)));
+      };
+
+      const prefillName =
+        `${selectedAddress?.firstName || ''} ${selectedAddress?.lastName || ''}`.trim() ||
+        storedCustomer?.name ||
+        '';
+
+      const options = {
+        key: razorpayOrder.key,
+        amount: razorpayOrder.amount,
+        currency: razorpayOrder.currency,
+        name: razorpayOrder.name || 'Arogya Adharsh',
+        description: razorpayOrder.description || 'UPI payment',
+        order_id: razorpayOrder.orderId,
+        prefill: {
+          name: prefillName,
+          email: selectedAddress?.email || storedCustomer?.email || '',
+          contact: selectedAddress?.phone || '',
+        },
+        notes: {
+          address_id: String(selectedAddressId || ''),
+          customer_id: String(storedCustomer?.cus_id || ''),
+          payment_method: 'UPI',
+        },
+        theme: {
+          color: '#007048',
+        },
+        modal: {
+          confirm_close: true,
+          ondismiss: () => {
+            if (handlerInvoked) return;
+            rejectOnce(new Error('Razorpay checkout was cancelled.'));
+          },
+        },
+        config: {
+          display: {
+            blocks: {
+              upi: {
+                name: 'Pay using UPI',
+                instruments: [
+                  {
+                    method: 'upi',
+                  },
+                ],
+              },
+            },
+            sequence: ['block.upi'],
+            preferences: {
+              show_default_blocks: false,
+            },
+          },
+        },
+        handler: async (paymentResult) => {
+          handlerInvoked = true;
+          let verifiedPaymentId = null;
+
+          try {
+            const verification = await verifyRazorpayPayment(token, paymentResult);
+            verifiedPaymentId = verification?.payment?.id || paymentResult.razorpay_payment_id;
+
+            await createAppOrder(token, {
+              shipping_carrier: 'Razorpay UPI',
+              payment_status: 'PAID',
+              payment_gateway: 'RAZORPAY',
+              payment_reference: verifiedPaymentId,
+            });
+
+            resolveOnce({ paymentId: verifiedPaymentId });
+          } catch (error) {
+            if (verifiedPaymentId) {
+              rejectOnce(
+                new Error(
+                  `Payment succeeded but the order could not be created. Please contact support with payment ID ${verifiedPaymentId}.`
+                )
+              );
+              return;
+            }
+
+            rejectOnce(error);
+          }
+        },
+      };
+
+      const razorpayInstance = new window.Razorpay(options);
+
+      razorpayInstance.on('payment.failed', (event) => {
+        rejectOnce(
+          new Error(event?.error?.description || 'Razorpay payment failed. Please try again.')
+        );
+      });
+
+      razorpayInstance.open();
+    });
+  };
+
+  const finishCheckout = () => {
+    sessionStorage.removeItem('pendingOrderPayload');
+    sessionStorage.removeItem('pendingOrderMeta');
+    clearCart();
+
+    alert(
+      `Order placed successfully!\nPayment Method: ${paymentLabel}\nTotal: ${
+        pendingOrderMeta.totalFormatted || pendingOrderMeta.total || ''
+      }`
+    );
+
+    navigate('/account');
+  };
+
   const handleConfirmAddressAndPlaceOrder = async () => {
     const token = localStorage.getItem('token');
     if (!token) return;
@@ -251,55 +549,24 @@ export default function Address() {
       return;
     }
 
+    if (isRazorpayUpiCheckout && pendingOrderPayload.currency_code !== 'INR') {
+      alert('UPI via Razorpay is available only for INR orders.');
+      return;
+    }
+
     try {
       setSubmitting(true);
-      const response = await fetch(`${API_BASE_URL}/api/orders`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          ...pendingOrderPayload,
-          address_id: selectedAddressId,
-        }),
-      });
 
-      const rawResponse = await response.text();
-      let data = {};
-
-      if (rawResponse) {
-        try {
-          data = JSON.parse(rawResponse);
-        } catch {
-          data = {
-            error: rawResponse.startsWith('<!DOCTYPE')
-              ? 'Orders API not found. Restart backend server and ensure it runs on the API URL.'
-              : 'Unexpected server response while placing order.',
-          };
-        }
+      if (isRazorpayUpiCheckout) {
+        await startRazorpayUpiCheckout(token);
+      } else {
+        await createAppOrder(token);
       }
 
-      if (!response.ok) {
-        alert(data.error || `Failed to place order (${response.status})`);
-        return;
-      }
-
-      sessionStorage.removeItem('pendingOrderPayload');
-      sessionStorage.removeItem('pendingOrderMeta');
-      clearCart();
-
-      const paymentLabel = pendingOrderMeta.paymentMethod === 'cod'
-        ? 'Cash On Delivery'
-        : pendingOrderMeta.paymentMethod === 'paypal'
-          ? 'Paypal'
-          : 'UPI';
-
-      alert(`Order placed successfully!\nPayment Method: ${paymentLabel}\nTotal: ${pendingOrderMeta.totalFormatted || pendingOrderMeta.total || ''}`);
-      navigate('/account');
+      finishCheckout();
     } catch (error) {
       console.error('Place order error:', error);
-      alert('Failed to place order. Please try again.');
+      alert(error.message || 'Failed to place order. Please try again.');
     } finally {
       setSubmitting(false);
     }
@@ -320,7 +587,9 @@ export default function Address() {
 
         {isCheckoutFlow && (
           <div className="mb-6 p-4 rounded-lg bg-[#F4E7CF] text-gray-800 font-poppins text-sm">
-            Confirm your delivery address to place the order.
+            {isRazorpayUpiCheckout
+              ? 'Confirm your delivery address to continue to Razorpay UPI payment.'
+              : 'Confirm your delivery address to place the order.'}
           </div>
         )}
 
@@ -419,7 +688,13 @@ export default function Address() {
               disabled={submitting || !selectedAddressId}
               className="w-full bg-[#007048] text-white font-bold font-poppins text-base py-3 rounded-full hover:bg-[#005a3a] transition disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              {submitting ? 'Processing...' : 'Confirm Address & Place Order'}
+              {submitting
+                ? isRazorpayUpiCheckout
+                  ? 'Opening Razorpay...'
+                  : 'Processing...'
+                : isRazorpayUpiCheckout
+                  ? 'Confirm Address & Pay with Razorpay'
+                  : 'Confirm Address & Place Order'}
             </button>
           </div>
         )}

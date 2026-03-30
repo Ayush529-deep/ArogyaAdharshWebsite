@@ -87,7 +87,9 @@ const ensureOrderTimelineColumns = async () => {
     ADD COLUMN IF NOT EXISTS delivered_at timestamp without time zone,
     ADD COLUMN IF NOT EXISTS payment_status varchar(20) DEFAULT 'UNPAID',
     ADD COLUMN IF NOT EXISTS paid_at timestamp without time zone,
-    ADD COLUMN IF NOT EXISTS address_id integer
+    ADD COLUMN IF NOT EXISTS address_id integer,
+    ADD COLUMN IF NOT EXISTS payment_gateway varchar(50),
+    ADD COLUMN IF NOT EXISTS payment_reference varchar(100)
   `);
   // Backfill existing SHIPPED/DELIVERED rows that pre-date the column addition
   await db.query(`
@@ -215,6 +217,8 @@ router.post('/', authenticate, async (req, res) => {
     items,
     payment_status = 'PAID',
     address_id = null,
+    payment_gateway = null,
+    payment_reference = null,
   } = req.body;
 
   if (!country_id || !currency_code || !total_amount || !Array.isArray(items) || items.length === 0) {
@@ -252,6 +256,9 @@ router.post('/', authenticate, async (req, res) => {
       error: `Invalid payment_status. Allowed values: ${allowedPaymentStatuses.join(', ')}`,
     });
   }
+
+  const normalizedPaymentGateway = payment_gateway ? String(payment_gateway).trim().toUpperCase() : null;
+  const normalizedPaymentReference = payment_reference ? String(payment_reference).trim() : null;
 
   const parsedAddressId = address_id !== null && address_id !== undefined && address_id !== ''
     ? Number(address_id)
@@ -385,13 +392,15 @@ router.post('/', authenticate, async (req, res) => {
         duties_tax,
         status,
         payment_status,
+        payment_gateway,
+        payment_reference,
         paid_at,
         shipped_at,
         delivered_at,
         address_id
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-      RETURNING order_id, customer_id, country_id, currency_code, total_amount, shipping_cost, duties_tax, status, payment_status, paid_at, shipped_at, delivered_at, address_id, created_at
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+      RETURNING order_id, customer_id, country_id, currency_code, total_amount, shipping_cost, duties_tax, status, payment_status, payment_gateway, payment_reference, paid_at, shipped_at, delivered_at, address_id, created_at
       `,
       [
         customerId,
@@ -403,6 +412,8 @@ router.post('/', authenticate, async (req, res) => {
         duties_tax,
         initialOrderStatus,
         normalizedPaymentStatus,
+        normalizedPaymentGateway,
+        normalizedPaymentReference,
         paidAt,
         shippedAt,
         deliveredAt,
@@ -490,6 +501,8 @@ router.get('/my', authenticate, async (req, res) => {
         o.status,
         o.shipping_carrier,
         o.payment_status,
+        o.payment_gateway,
+        o.payment_reference,
         o.paid_at,
         o.created_at,
         o.shipped_at,
@@ -539,6 +552,8 @@ router.get('/my', authenticate, async (req, res) => {
           status: row.status,
           shipping_carrier: row.shipping_carrier,
           payment_status: row.payment_status,
+          payment_gateway: row.payment_gateway,
+          payment_reference: row.payment_reference,
           paid_at: row.paid_at,
           created_at: row.created_at,
           shipped_at: row.shipped_at,

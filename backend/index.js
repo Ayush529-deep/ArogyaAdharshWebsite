@@ -25,6 +25,7 @@ app.use('/api/variant_prices', require('./routes/variantPrices'));
 app.use('/api/categories', require('./routes/categories'));
 app.use("/api/testimonials", require("./routes/testimonials"));
 app.use('/api/orders', require('./routes/orders'));
+app.use('/api/payments', require('./routes/payments'));
 app.use('/api/customer-addresses', require('./routes/customerAddresses'));
 app.use('/api/wishlists', require('./routes/wishlist'));
 
