@@ -1,27 +1,11 @@
 const crypto = require('crypto');
 const express = require('express');
-const jwt = require('jsonwebtoken');
+
 const Razorpay = require('razorpay');
 
 const router = express.Router();
 
-const authenticate = (req, res, next) => {
-  const authHeader = req.headers.authorization;
-
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return res.status(401).json({ error: 'Authorization token required' });
-  }
-
-  const token = authHeader.split(' ')[1];
-
-  try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'your-secret-key');
-    req.user = decoded;
-    next();
-  } catch (error) {
-    return res.status(401).json({ error: 'Invalid or expired token' });
-  }
-};
+const authenticate = require('../middleware/auth');
 
 const getRazorpayClient = () => {
   const keyId = String(process.env.RAZORPAY_KEY_ID || '').trim();
@@ -65,7 +49,7 @@ const normalizeAmount = (amount) => {
   return Math.round(parsedAmount * 100);
 };
 
-router.post('/razorpay/order', authenticate, async (req, res) => {
+router.post('/razorpay/order', async (req, res) => {
   try {
     const amount = normalizeAmount(req.body?.amount);
     const currency = String(req.body?.currency || 'INR').toUpperCase();
@@ -105,7 +89,7 @@ router.post('/razorpay/order', authenticate, async (req, res) => {
   }
 });
 
-router.post('/razorpay/verify', authenticate, async (req, res) => {
+router.post('/razorpay/verify', async (req, res) => {
   const {
     razorpay_order_id,
     razorpay_payment_id,

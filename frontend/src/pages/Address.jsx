@@ -177,16 +177,7 @@ export default function Address() {
   };
 
   useEffect(() => {
-    const token = localStorage.getItem('token');
-    if (!token) {
-      navigate('/signin', {
-        state: {
-          from: '/address',
-          message: 'Please sign in to manage address.',
-        },
-      });
-      return;
-    }
+
 
     fetchAddresses();
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -377,6 +368,9 @@ export default function Address() {
 
     await loadRazorpayScript();
 
+
+
+
     if (!window.Razorpay) {
       throw new Error('Razorpay checkout is unavailable. Please refresh and try again.');
     }
@@ -385,7 +379,6 @@ export default function Address() {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
       },
       body: JSON.stringify({
         amount: pendingOrderPayload.total_amount,
@@ -401,6 +394,8 @@ export default function Address() {
         },
       }),
     });
+
+
 
     const razorpayOrder = await parseApiResponse(
       createRazorpayOrderResponse,

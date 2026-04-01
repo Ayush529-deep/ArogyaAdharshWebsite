@@ -1,7 +1,7 @@
 // src/components/Footer.jsx
 import React from "react";
 import { Link } from 'react-router-dom';
-import logo from '../assets/logo.png';
+import logo from '../assets/logo1.png';
 export default function Footer() {
   const handleFooterLinkClick = (event) => {
     const clickedLink = event.target.closest('a');
@@ -122,10 +122,10 @@ export default function Footer() {
         <div className="hidden md:grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-8">
           {/* Brand Section */}
           <div className="lg:col-span-1 ">
-            <div className="flex items-center gap-2 mb-4 -ml-4 lg:-ml-8">
-              <img src={logo} alt="Logo" className="w-8 h-8" />
-              <span className="text-2xl font-bold font-poppins ">Loremipsum</span>
-            </div>
+            <div className="flex flex-col items-center mb-2 mr-7 ">
+                <img src={logo} alt="Logo" className="w-20 h-20" />
+                <span className="text-lg font-medium font-poppins ">Arogya Adharsha</span>
+              </div>
             <p className="text-sm text-gray-400 font-poppins leading-relaxed mb-6">
               Morbi cursus porttitor enim lobortis molestie. Duis gravida turpis dui, eget bibendum magna
             </p>

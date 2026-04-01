@@ -16,9 +16,14 @@ export default function Cart() {
   const gstRate = 0.01; // 1% GST
   const gst = subtotal * gstRate;
   const total = subtotal + shipping + gst;
-  const cartCurrencyCode = cartItems[0]?.currency_code || selectedCountry?.currency_code || 'INR';
+  let cartCurrencyCode = cartItems[0]?.currency_code || selectedCountry?.currency_code || 'INR';
+  if (cartCurrencyCode === '₹') cartCurrencyCode = 'INR';
   const isUpiSelected = paymentMethod === 'upi';
-  const isUpiAvailable = cartCurrencyCode === 'INR';
+  const isUpiAvailable = cartCurrencyCode?.toUpperCase() === 'INR';
+
+  // Debug logs to diagnose UPI enable issue
+  console.log('cartCurrencyCode:', cartCurrencyCode);
+  console.log('selectedCountry:', selectedCountry);
 
   const formatMoney = (amount, currencyCode = cartCurrencyCode) => {
     const numericAmount = Number(amount || 0);
@@ -77,7 +82,8 @@ export default function Cart() {
       return;
     }
 
-    const currencyCode = cartItems[0]?.currency_code || 'INR';
+    let currencyCode = cartItems[0]?.currency_code || 'INR';
+    if (currencyCode === '₹') currencyCode = 'INR';
     const normalizedPaymentMethod = paymentMethod === 'upi'
       ? 'Razorpay UPI'
       : paymentMethod === 'cod'
@@ -299,18 +305,7 @@ export default function Cart() {
                     <span className="font-poppins text-gray-900 font-medium">Cash On Delivery</span>
                   </label>
 
-                  {/* PayPal */}
-                  <label className="flex items-center gap-3 cursor-pointer">
-                    <input
-                      type="radio"
-                      name="payment"
-                      value="paypal"
-                      checked={paymentMethod === 'paypal'}
-                      onChange={(e) => setPaymentMethod(e.target.value)}
-                      className="w-5 h-5 text-[#00B207] focus:ring-[#00B207] accent-[#007048]"
-                    />
-                    <span className="font-poppins text-gray-900 font-medium">PayPal</span>
-                  </label>
+
 
                   {/* UPI */}
                   <label className={`flex items-center gap-3 ${isUpiAvailable ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}`}>

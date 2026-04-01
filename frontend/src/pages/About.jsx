@@ -147,14 +147,14 @@ const [rating, setRating] = useState(0);
             viewport={{ once: true }}
           >
             <motion.h2
-              className="text-4xl md:text-5xl font-bold text-gray-900 font-poppins leading-tight"
+              className="text-3xl md:text-4xl font-semibold text-gray-900 font-poppins leading-tight"
               initial={{ x: 80, opacity: 0 }}
               whileInView={{ x: 0, opacity: 1 }}
               transition={{ duration: 0.7, ease: "easeOut" }}
               viewport={{ once: true }}
               whileHover={{ scale: 1.03 }}
             >
-              Gramiyaa began with a moment of Belief
+              Arogya Adarsh Organic and Natural Products 
             </motion.h2>
             <motion.p
               className="text-gray-600 font-poppins leading-relaxed text-base"
@@ -163,7 +163,10 @@ const [rating, setRating] = useState(0);
               transition={{ delay: 0.2, duration: 0.8, type: "spring", stiffness: 80 }}
               viewport={{ once: true }}
             >
-              Morbi porttitor ligula in nunc varius sagittis. Proin dui nisi, laoreet ut tempor ac, cursus vitae eros. Cras quis ultricies elit. Proin ac lectus arcu. Maecenas aliquet vel tellus at accumsan. Donec a eros non massa vulputate ornare. Vivamus ornare commodo ante, at commodo felis congue vitae.
+              At Arogya Adarsh Organic and Natural Products Pvt Ltd, we are committed to bringing nature’s purity directly to your home. Our mission is simple — to promote a healthier lifestyle by providing high-quality, chemical-free, and naturally sourced food products that you can trust.
+In an era of synthetic lifestyle choices, "Arogya" (meaning health/wholeness) and "Adarsh" (meaning ideal/model) reflect our commitment to being the ideal model for healthy living.
+We carefully curate and deliver a wide range of premium organic and natural products, ensuring that every item maintains its nutritional value, authentic taste, and traditional goodness.
+
             </motion.p>
           </motion.div>
 
@@ -246,7 +249,7 @@ const [rating, setRating] = useState(0);
                   transition={{ delay: 0.2, duration: 0.8, type: "spring", stiffness: 80 }}
                   viewport={{ once: true }}
                 >
-                  Pellentesque a ante vulputate leo porttitor luctus sed eget eros. Nulla et rhoncus neque. Duis non diam eget est luctus tincidunt a a mi. Nulla eu eros consequat tortor tincidunt feugiat.
+                 At Arogya Adarsh, we believe that good health starts with good food. That’s why we focus on quality sourcing, minimal processing, and maintaining the natural integrity of every product we offer.
                 </motion.p>
               </motion.div>
 
@@ -425,7 +428,7 @@ const [rating, setRating] = useState(0);
                   viewport={{ once: true }}
                   whileHover={{ scale: 1.04 }}
                 >
-                  We Delivered, You Enjoy Your Order.
+                  Our product range includes:
                 </motion.h2>
                 <motion.p
                   className="text-gray-600 font-poppins leading-relaxed text-base"
@@ -434,12 +437,12 @@ const [rating, setRating] = useState(0);
                   transition={{ delay: 0.15, duration: 0.8, type: "spring", stiffness: 80 }}
                   viewport={{ once: true }}
                 >
-                  Ut suscipit egestas suscipit. Sed posuere pellentesque nunc, ultrices consectetur velit dapibus eu. Mauris sollicitudin dignissim diam, ac mattis eros accumsan rhoncus. Curabitur auctor bibendum nunc eget elementum.
-                </motion.p>
+                  Whether you are embracing a healthier lifestyle or looking for trusted everyday essentials, Arogya Adarsh is your partner in wellness — delivering purity, tradition, and nutrition in every pack.                </motion.p>
               </div>
 
               {/* Check list */}
               <div className="space-y-4">
+                
                 <div className="flex items-start gap-3">
                   <div className="flex-shrink-0 mt-1">
                     <svg className="w-5 h-5 text-green-600" fill="currentColor" viewBox="0 0 20 20">
@@ -447,7 +450,7 @@ const [rating, setRating] = useState(0);
                     </svg>
                   </div>
                   <p className="text-gray-600 font-poppins text-base">
-                    Sed in metus pellentesque.
+                    Organic Staples: Pulses, Grains, and Spices.
                   </p>
                 </div>
 
@@ -458,7 +461,7 @@ const [rating, setRating] = useState(0);
                     </svg>
                   </div>
                   <p className="text-gray-600 font-poppins text-base">
-                    Fusce et ex commodo, aliquam nulla efficitur, tempus lorem.
+                   Natural Wellness: Herbs, Health Supplements, and Organic Tea.
                   </p>
                 </div>
 
@@ -469,9 +472,92 @@ const [rating, setRating] = useState(0);
                     </svg>
                   </div>
                   <p className="text-gray-600 font-poppins text-base">
-                    Maecenas ut nunc fringilla erat varius.
+                    Organic Personal Care: Skincare and Lifestyle products free from harmful chemicals.
                   </p>
                 </div>
+
+
+                <div className="flex items-start gap-3">
+                  <div className="flex-shrink-0 mt-1">
+                    <svg className="w-5 h-5 text-green-600" fill="currentColor" viewBox="0 0 20 20">
+                      <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd"/>
+                    </svg>
+                  </div>
+                  <p className="text-gray-600 font-poppins text-base">
+                   	Cold Pressed Oils – Extracted using traditional methods to retain natural nutrients and flavor 
+                  </p>
+                </div>
+
+
+
+                 <div className="flex items-start gap-3">
+                  <div className="flex-shrink-0 mt-1">
+                    <svg className="w-5 h-5 text-green-600" fill="currentColor" viewBox="0 0 20 20">
+                      <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd"/>
+                    </svg>
+                  </div>
+                  <p className="text-gray-600 font-poppins text-base">
+                   Honey – Pure, unprocessed, and packed with natural goodness 
+                  </p>
+                </div>  
+
+
+
+                 <div className="flex items-start gap-3">
+                  <div className="flex-shrink-0 mt-1">
+                    <svg className="w-5 h-5 text-green-600" fill="currentColor" viewBox="0 0 20 20">
+                      <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd"/>
+                    </svg>
+                  </div>
+                  <p className="text-gray-600 font-poppins text-base">
+                   	Jaggery & Natural Sweeteners – Healthy alternatives to refined sugar 
+                  </p>
+                </div>
+
+
+
+
+                 <div className="flex items-start gap-3">
+                  <div className="flex-shrink-0 mt-1">
+                    <svg className="w-5 h-5 text-green-600" fill="currentColor" viewBox="0 0 20 20">
+                      <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd"/>
+                    </svg>
+                  </div>
+                  <p className="text-gray-600 font-poppins text-base">
+                   	Millets – Nutritious ancient grains for a balanced lifestyle 
+                  </p>
+                </div>
+
+
+
+
+
+                 <div className="flex items-start gap-3">
+                  <div className="flex-shrink-0 mt-1">
+                    <svg className="w-5 h-5 text-green-600" fill="currentColor" viewBox="0 0 20 20">
+                      <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd"/>
+                    </svg>
+                  </div>
+                  <p className="text-gray-600 font-poppins text-base">
+                   	Premium Dates & Dry Fruits – Premium quality for energy and wellness 
+                  </p>
+                </div>
+
+
+
+
+
+                 <div className="flex items-start gap-3">
+                  <div className="flex-shrink-0 mt-1">
+                    <svg className="w-5 h-5 text-green-600" fill="currentColor" viewBox="0 0 20 20">
+                      <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd"/>
+                    </svg>
+                  </div>
+                  <p className="text-gray-600 font-poppins text-base">
+                   Superfoods – Carefully selected nutrient-rich foods for modern health needs 
+                  </p>
+                </div>
+
               </div>
 
               {/* Shop Now Button */}
